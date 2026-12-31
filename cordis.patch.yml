@@ -1,0 +1,4 @@
+# id: unique id; name: must equal "name" in package.json.
+- insert:
+    - id: dsh-comem-memory
+      name: '@sh4de/dsh-comem-memory'

@@ -1,0 +1,183 @@
+{
+  "name": "@sh4de/dsh-comem-memory",
+  "version": "0.3.3",
+  "description": "Cognitive Memory (comem) integration for DSH Go: auto-recall, query recall, optional turn auto-save, native panel and settings.",
+  "keywords": [
+    "dsh",
+    "dsh-go",
+    "dsh-plugin",
+    "comem",
+    "memory",
+    "mcp",
+    "ai"
+  ],
+  "author": "dsh-comem-memory contributors",
+  "license": "MIT",
+  "type": "module",
+  "main": "lib/index.js",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gomisc/dsh-comem-memory.git"
+  },
+  "homepage": "https://github.com/gomisc/dsh-comem-memory#readme",
+  "bugs": {
+    "url": "https://github.com/gomisc/dsh-comem-memory/issues"
+  },
+  "scripts": {
+    "test": "node --test test/plugin.test.mjs"
+  },
+  "files": [
+    "lib",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE",
+    "README.ru.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "dsh": ">=0.2.1-rc.2 <0.3.0-0 || >=0.3.0-alpha.1 <0.4.0-0"
+  },
+  "dshGo": {
+    "v": 1,
+    "title": {
+      "ru": "Память comem",
+      "en": "comem Memory",
+      "zh": "comem 记忆"
+    },
+    "icon": "book",
+    "wants": [
+      "message"
+    ],
+    "contributes": {
+      "composer.actions": [
+        {
+          "id": "memory-open",
+          "label": {
+            "ru": "Память",
+            "en": "Memory",
+            "zh": "记忆"
+          },
+          "icon": "book"
+        }
+      ],
+      "message.actions": [
+        {
+          "id": "memory-save",
+          "label": {
+            "ru": "Запомнить",
+            "en": "Remember",
+            "zh": "记住"
+          },
+          "icon": "save"
+        }
+      ],
+      "panels": [
+        {
+          "id": "memory",
+          "title": {
+            "ru": "Память comem",
+            "en": "comem Memory",
+            "zh": "comem 记忆"
+          },
+          "icon": "book",
+          "placement": [
+            "session.tab",
+            "features"
+          ]
+        }
+      ],
+      "settings.items": [
+        {
+          "id": "auto-recall",
+          "group": "plugins",
+          "kind": "toggle",
+          "label": {
+            "ru": "Авто-память",
+            "en": "Auto memory",
+            "zh": "自动记忆"
+          },
+          "subtitle": {
+            "ru": "Обзор памяти при старте сессии",
+            "en": "Recall overview on session start",
+            "zh": "会话开始时回忆记忆"
+          },
+          "icon": "book",
+          "defaultValue": true
+        },
+        {
+          "id": "query-recall",
+          "group": "plugins",
+          "kind": "toggle",
+          "label": {
+            "ru": "Поиск памяти",
+            "en": "Query recall",
+            "zh": "按需回忆"
+          },
+          "subtitle": {
+            "ru": "Искать память по сообщению пользователя",
+            "en": "Recall memory from the user message",
+            "zh": "按用户消息检索记忆"
+          },
+          "icon": "search",
+          "defaultValue": true
+        },
+        {
+          "id": "auto-save",
+          "group": "plugins",
+          "kind": "toggle",
+          "label": {
+            "ru": "Автосохранение",
+            "en": "Auto-save turns",
+            "zh": "自动保存回合"
+          },
+          "subtitle": {
+            "ru": "Сохранять prompt/output каждого хода",
+            "en": "Record prompt/output of each turn",
+            "zh": "保存每回合的提示与输出"
+          },
+          "icon": "save",
+          "defaultValue": false
+        },
+        {
+          "id": "max-items",
+          "group": "plugins",
+          "kind": "select",
+          "label": {
+            "ru": "Лимит записей",
+            "en": "Max memories",
+            "zh": "记忆条数"
+          },
+          "subtitle": {
+            "ru": "Сколько воспоминаний поднимать",
+            "en": "How many memories to inject",
+            "zh": "注入多少条记忆"
+          },
+          "icon": "list",
+          "options": [
+            {
+              "value": "4",
+              "label": "4"
+            },
+            {
+              "value": "8",
+              "label": "8"
+            },
+            {
+              "value": "12",
+              "label": "12"
+            }
+          ],
+          "defaultValue": "8"
+        }
+      ]
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org"
+  }
+}
