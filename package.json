@@ -1,6 +1,6 @@
 {
   "name": "@sh4de/dsh-comem-memory",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "description": "Cognitive Memory (comem) integration for DSH Go: auto-recall, query recall, optional turn auto-save, native panel and settings.",
   "keywords": [
     "dsh",
@@ -75,6 +75,18 @@
           "icon": "save"
         }
       ],
+      "composer.tools": [
+        {
+          "id": "token-open",
+          "label": {
+            "ru": "Токен",
+            "en": "Token",
+            "zh": "令牌"
+          },
+          "icon": "settings",
+          "panel": "token"
+        }
+      ],
       "panels": [
         {
           "id": "memory",
@@ -88,90 +100,50 @@
             "session.tab",
             "features"
           ]
+        },
+        {
+          "id": "token",
+          "title": {
+            "ru": "Токен MCP",
+            "en": "MCP token",
+            "zh": "MCP 令牌"
+          },
+          "icon": "settings",
+          "placement": [
+            "plugin",
+            "features"
+          ]
+        },
+        {
+          "id": "settings",
+          "title": {
+            "ru": "Память comem",
+            "en": "comem Memory",
+            "zh": "comem 记忆"
+          },
+          "icon": "book",
+          "placement": [
+            "plugin"
+          ]
         }
       ],
       "settings.items": [
         {
-          "id": "auto-recall",
+          "id": "comem-settings",
           "group": "plugins",
-          "kind": "toggle",
+          "kind": "panel",
           "label": {
-            "ru": "Авто-память",
-            "en": "Auto memory",
-            "zh": "自动记忆"
+            "ru": "Память comem",
+            "en": "comem Memory",
+            "zh": "comem 记忆"
           },
           "subtitle": {
-            "ru": "Обзор памяти при старте сессии",
-            "en": "Recall overview on session start",
-            "zh": "会话开始时回忆记忆"
+            "ru": "Авто-память, поиск, лимит и токен",
+            "en": "Auto memory, recall, limit and token",
+            "zh": "自动记忆、检索、条数和令牌"
           },
           "icon": "book",
-          "defaultValue": true
-        },
-        {
-          "id": "query-recall",
-          "group": "plugins",
-          "kind": "toggle",
-          "label": {
-            "ru": "Поиск памяти",
-            "en": "Query recall",
-            "zh": "按需回忆"
-          },
-          "subtitle": {
-            "ru": "Искать память по сообщению пользователя",
-            "en": "Recall memory from the user message",
-            "zh": "按用户消息检索记忆"
-          },
-          "icon": "search",
-          "defaultValue": true
-        },
-        {
-          "id": "auto-save",
-          "group": "plugins",
-          "kind": "toggle",
-          "label": {
-            "ru": "Автосохранение",
-            "en": "Auto-save turns",
-            "zh": "自动保存回合"
-          },
-          "subtitle": {
-            "ru": "Сохранять prompt/output каждого хода",
-            "en": "Record prompt/output of each turn",
-            "zh": "保存每回合的提示与输出"
-          },
-          "icon": "save",
-          "defaultValue": false
-        },
-        {
-          "id": "max-items",
-          "group": "plugins",
-          "kind": "select",
-          "label": {
-            "ru": "Лимит записей",
-            "en": "Max memories",
-            "zh": "记忆条数"
-          },
-          "subtitle": {
-            "ru": "Сколько воспоминаний поднимать",
-            "en": "How many memories to inject",
-            "zh": "注入多少条记忆"
-          },
-          "icon": "list",
-          "options": [
-            {
-              "value": "4",
-              "label": "4"
-            },
-            {
-              "value": "8",
-              "label": "8"
-            },
-            {
-              "value": "12",
-              "label": "12"
-            }
-          ],
-          "defaultValue": "8"
+          "panel": "settings"
         }
       ]
     }

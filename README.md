@@ -11,7 +11,8 @@ Integration of the **comem** cognitive memory engine into DSH Go: automatic reca
 - **Query recall:** searches memory by the user's message before the model step.
 - **Turn auto-save:** optionally records the prompt/output pair of each completed turn through `memory_interaction`.
 - **Native DSH Go UI:** "Memory" capsule, a panel with recent memories and trace, and a "Remember" action in the message menu.
-- **Settings:** auto memory, query recall, auto-save, max memories (4/8/12). UI locales: Russian, English, Chinese.
+- **Settings row:** a single "comem Memory" row in Settings → Plugins → "Other plugin settings" (like the MCP hub) opens one panel with all settings: auto memory, query recall, auto-save, max memories and the token.
+- **MCP token panel:** set, change, or remove the comem token in the native UI ("MCP token" panel plus a "Token" button in the "Memory" panel); the token is stored in DSH credentials, and after saving the plugin asks the MCP hub to recheck upstreams (best effort).
 - **Commands:** `/memory-recall <query>`, `/memory-remember <text>`.
 
 ## Requirements
@@ -53,9 +54,31 @@ The plugin resolves the comem endpoint in this order:
 
 `namespace` is optional; without it, the comem actor's home namespace is used.
 
+## Settings and MCP token in DSH Go
+
+All plugin settings (auto memory, query recall, auto-save, max memories 4/8/12, and the token) live in one panel: Settings → Plugins → "Other plugin settings" → "comem Memory", the same way the MCP hub exposes its settings. Changes apply immediately and are kept in the plugin storage.
+
+The token can be managed without editing any config file. Open the panel in one of these ways:
+
+- the "MCP token" entry on the plugin page;
+- "All features" (plugins/features list);
+- the plus menu of the composer (the "Token" tool);
+- the "Token" button in the "Memory" panel.
+
+The panel shows the connection status, the server, whether the token is set (all, some, or no credential references), all credential keys, and the credential source. "Set token" opens a form; "Remove token" asks for confirmation. The token is written to DSH credentials under every reference in play: the reference in an `Authorization: 'Bearer ${credential:REF}'` header (the one the MCP connection resolves) and `tokenRef` from the config; `COMEM_MCP_TOKEN` only when neither is set. After saving or removing, the plugin asks the MCP hub to recheck upstreams on a best-effort basis (when the hub service is available); MCP connections pick up credential changes through the credentials/reference update mechanism.
+
+Notes:
+
+- The form accepts tokens up to 500 characters (the prompt-form limit of DSH Go). For longer tokens, set the credential through the credential store or config instead.
+- Prompt forms require a DSH Go version with prompt support (protocol v1.5); on an older app the buttons may do nothing.
+
+The app's "Connectors" tab and the web Connectors are managed by other plugins and are not controlled by this one.
+
 ## Security
 
 - The token is not stored in the package and never appears in the panel or logs.
+- The token panel shows only the status ("set"/"partially set"/"not set"), the credential references and source — never the token value, and it is not written to the status file.
+- The token field is a plain text input: DSH Go has no password mode for prompt forms; be careful where you enter and screen-share it.
 - Recall results are treated as untrusted context and passed inside `<comem-data>`.
 - Turn auto-save is disabled by default.
 
