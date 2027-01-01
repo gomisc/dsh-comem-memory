@@ -38,9 +38,16 @@ The plugin resolves the comem endpoint in this order:
 3. the live `mcpHub` service, if a plugin exposes `endpoint(serverName)`;
 4. auto-discovery of `servers[serverName]` in the config of any MCP plugin — first `@sh4de/dsh-mcp-hub` via the config service, then any `configEditor` row. Both entry forms are supported:
    - classic: `{ enabled, transport: 'streamable-http', url, headers }`;
-   - hub: `{ mcp: { headers, path }, upstreams: [{ type: 'direct', url } | { type: 'ssh', …, localPort }] }` — the upstream active in the hub snapshot is used, otherwise the first usable one; an SSH upstream requires an explicit `localPort` (the tunnel address `http://127.0.0.1:<localPort>`).
+   - hub: `{ mcp: { headers, path }, upstreams: [{ type: 'direct', url } | { type: 'ssh', …, localPort }] }` — the upstream active in the hub snapshot is used, otherwise the first usable one; an SSH upstream requires an explicit `localPort` (the tunnel address `http://127.0.0.1:<localPort>`);
+5. custom MCP connector rows (`@deepseek-ai/dsh-mcp-manager/server`) in the config editor. The row must have the classic form `{ serverName, transport: 'streamable-http', url, headers }`. Matching: when the row has a non-empty `serverName`, it is matched by name only; the row id (`mcp-server-<name>`) is used only when `serverName` is absent — so renaming a connector in the UI keeps matching the current name, not the old id.
 
-`serverName` (default `comem`) names the server entry used for auto-discovery. The token is read from credentials via `ctx.credentials.resolve` with a fallback to the environment variable named by `tokenRef` (or the reference found in an `Authorization: 'Bearer ${credential:REF}'` header, or `COMEM_MCP_TOKEN` by default). You can override values in the plugin config:
+Limits of the token panel for connector rows:
+
+- a literal `Authorization` value in the connector is never replaced by the panel — the header must reference a credential: `Bearer ${credential:REF}`;
+- OAuth connector rows are not managed by the panel;
+- `${credential:REF}` placeholders in any header (not only `Authorization`) are resolved for outgoing requests; an unresolved template is never sent.
+
+`serverName` (default `comem`) names the server entry used for auto-discovery. The token is read from credentials via `ctx.credentials.resolve` with a fallback to the environment variable named by `tokenRef` (or the reference found in an `Authorization: 'Bearer ${credential:REF}'` header — in the endpoint, the hub entry or the connector row — or `COMEM_MCP_TOKEN` by default). If both an mcp-hub entry and a connector row are configured, the token is written to every credential reference in play, so the plugin, the hub and the connector all see the same token. You can override values in the plugin config:
 
 ```yaml
 - id: dsh-comem-memory
@@ -72,7 +79,7 @@ Notes:
 - The form accepts tokens up to 500 characters (the prompt-form limit of DSH Go). For longer tokens, set the credential through the credential store or config instead.
 - Prompt forms require a DSH Go version with prompt support (protocol v1.5); on an older app the buttons may do nothing.
 
-The app's "Connectors" tab and the web Connectors are managed by other plugins and are not controlled by this one.
+The app's "Connectors" tab itself is managed by other plugins and is not controlled by this one; however, a comem connector row in the config editor is taken into account: the plugin finds its endpoint and writes the token into the credential reference from its `Authorization` header (typically `MCP_COMEM_TOKEN`).
 
 ## Security
 

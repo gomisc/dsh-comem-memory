@@ -1,6 +1,6 @@
 {
   "name": "@sh4de/dsh-comem-memory",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "description": "Cognitive Memory (comem) integration for DSH Go: auto-recall, query recall, optional turn auto-save, native panel and settings.",
   "keywords": [
     "dsh",

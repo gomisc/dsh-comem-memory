@@ -1092,6 +1092,247 @@ test('configEditor rows are scanned generically when the hub package is absent',
   });
 });
 
+// --- comem как пользовательский MCP-коннектор (строка конфиг-редактора) ---
+
+const CONNECTOR_PACKAGE = '@deepseek-ai/dsh-mcp-manager/server';
+
+function connectorRow({ serverName = 'comem', id = 'mcp-server-comem', url = 'http://connector.test.invalid/mcp', ref = 'MCP_COMEM_TOKEN', disabled = false } = {}) {
+  return {
+    entry: {
+      disabled,
+      options: {
+        name: CONNECTOR_PACKAGE,
+        id,
+        config: {
+          serverName,
+          transport: 'streamable-http',
+          url,
+          headers: { Authorization: `Bearer \${credential:${ref}}` },
+        },
+      },
+    },
+    override: null,
+    inherited: null,
+  };
+}
+
+test('comem connector row: endpoint discovery, token written to its credential ref', async () => {
+  const items = [{ id: 'eng-c1', content: 'Connector memory' }];
+  const credentials = createCredentialsSpy({ MCP_COMEM_TOKEN: 'connector-token' });
+  await withPlugin({
+    toolResults: { memory_recall: recallResult(items) },
+    editorRows: [connectorRow()],
+    credentials,
+  }, async (h) => {
+    const agent = createFakeAgent();
+    await h.agents.emit('agent/created', { agent, source: 'new' });
+    assert.equal(agent.injected.length, 1, 'auto-recall works through the connector endpoint');
+    const init = h.fetchMock.calls.find((call) => call.payload.method === 'initialize');
+    assert.equal(init.url, 'http://connector.test.invalid/mcp');
+    assert.deepEqual(credentials.calls.resolve, ['MCP_COMEM_TOKEN'], 'the plugin reads the connector ref');
+    assert.equal(init.headers.Authorization, 'Bearer connector-token');
+
+    const panel = h.dshGo.panels.get('token');
+    const saved = await panel.actions.token({}, { locale: 'en', value: { submitted: true, values: { token: 'tok' } } });
+    assert.deepEqual(credentials.calls.set, [['MCP_COMEM_TOKEN', 'tok']], 'token goes to the connector ref');
+    assert.equal(saved.toast, 'Token saved');
+  });
+});
+
+test('hub entry plus connector row: token is written to both refs', async () => {
+  const credentials = createCredentialsSpy({ COMEM_MCP_TOKEN: 'hub-token' });
+  const hubServers = {
+    comem: {
+      mcp: { headers: { Authorization: 'Bearer ${credential:COMEM_MCP_TOKEN}' } },
+      upstreams: [{ type: 'direct', url: 'http://hub.test.invalid/mcp' }],
+    },
+  };
+  await withPlugin({ hubServers, editorRows: [connectorRow()], credentials }, async (h) => {
+    const panel = h.dshGo.panels.get('token');
+    const saved = await panel.actions.token({}, { locale: 'en', value: { submitted: true, values: { token: 'tok' } } });
+    assert.deepEqual(credentials.calls.set, [
+      ['COMEM_MCP_TOKEN', 'tok'],
+      ['MCP_COMEM_TOKEN', 'tok'],
+    ], 'both hub and connector refs receive the token');
+    assert.equal(saved.patch.tokenRef, 'COMEM_MCP_TOKEN, MCP_COMEM_TOKEN');
+  });
+});
+
+test('token status is "partially set" when only one of the refs is configured', async () => {
+  const credentials = createCredentialsSpy({ MCP_COMEM_TOKEN: 'connector-token' });
+  const hubServers = {
+    comem: {
+      mcp: { headers: { Authorization: 'Bearer ${credential:COMEM_MCP_TOKEN}' } },
+      upstreams: [{ type: 'direct', url: 'http://hub2.test.invalid/mcp' }],
+    },
+  };
+  await withPlugin({ hubServers, editorRows: [connectorRow()], credentials }, async (h) => {
+    const panel = h.dshGo.panels.get('token');
+    const emissions = [];
+    panel.data({}, (payload) => emissions.push(payload), { locale: 'en' });
+    await tick();
+    assert.equal(emissions.at(-1).token, 'partially set');
+  });
+});
+
+test('disabled connector row does not provide an endpoint but keeps its ref', async () => {
+  const credentials = createCredentialsSpy();
+  await withPlugin({ editorRows: [connectorRow({ disabled: true })], credentials }, async (h) => {
+    const agent = createFakeAgent();
+    await h.agents.emit('agent/created', { agent, source: 'new' });
+    assert.equal(agent.injected.length, 0, 'disabled row must not be used as endpoint');
+    assert.equal(h.fetchMock.calls.length, 0);
+    const panel = h.dshGo.panels.get('token');
+    const data = {};
+    panel.data({}, (payload) => Object.assign(data, payload), { locale: 'en' });
+    assert.equal(data.status, 'not configured');
+    // Ref строки учитывается для записи даже когда endpoint не найден.
+    const saved = await panel.actions.token({}, { locale: 'en', value: { submitted: true, values: { token: 'tok' } } });
+    assert.deepEqual(credentials.calls.set, [['MCP_COMEM_TOKEN', 'tok']]);
+    assert.equal(saved.toast, 'Token saved');
+  });
+});
+
+test('connector row with another serverName is ignored', async () => {
+  const credentials = createCredentialsSpy();
+  await withPlugin({
+    toolResults: { memory_recall: recallResult([]) },
+    editorRows: [connectorRow({ serverName: 'other', id: 'mcp-server-other', url: 'http://other-connector.test.invalid/mcp' })],
+    credentials,
+  }, async (h) => {
+    const agent = createFakeAgent();
+    await h.agents.emit('agent/created', { agent, source: 'new' });
+    assert.equal(h.fetchMock.calls.length, 0, 'a connector for another server must not be used');
+    const panel = h.dshGo.panels.get('token');
+    const saved = await panel.actions.token({}, { locale: 'en', value: { submitted: true, values: { token: 'tok' } } });
+    assert.deepEqual(credentials.calls.set, [['COMEM_MCP_TOKEN', 'tok']], 'falls back to the default ref');
+  });
+});
+
+test('connector matching: a renamed connector (serverName other, id mcp-server-comem) is not taken for comem', async () => {
+  const credentials = createCredentialsSpy();
+  await withPlugin({
+    toolResults: { memory_recall: recallResult([]) },
+    editorRows: [connectorRow({ serverName: 'other', id: 'mcp-server-comem', url: 'http://renamed.test.invalid/mcp', ref: 'OTHER_TOKEN' })],
+    credentials,
+  }, async (h) => {
+    const agent = createFakeAgent();
+    await h.agents.emit('agent/created', { agent, source: 'new' });
+    assert.equal(h.fetchMock.calls.length, 0, 'serverName wins over the old id');
+    const panel = h.dshGo.panels.get('token');
+    const saved = await panel.actions.token({}, { locale: 'en', value: { submitted: true, values: { token: 'tok' } } });
+    assert.deepEqual(credentials.calls.set, [['COMEM_MCP_TOKEN', 'tok']], 'no token written to a foreign server');
+  });
+});
+
+test('connector row without serverName matches by the mcp-server-<name> id', async () => {
+  const credentials = createCredentialsSpy({ MCP_COMEM_TOKEN: 'id-matched-token' });
+  await withPlugin({
+    toolResults: { memory_recall: recallResult([]) },
+    editorRows: [connectorRow({ serverName: '', id: 'mcp-server-comem' })],
+    credentials,
+  }, async (h) => {
+    const agent = createFakeAgent();
+    await h.agents.emit('agent/created', { agent, source: 'new' });
+    const init = h.fetchMock.calls.find((call) => call.payload.method === 'initialize');
+    assert.equal(init.url, 'http://connector.test.invalid/mcp', 'id fallback works when serverName is empty');
+    assert.deepEqual(credentials.calls.resolve, ['MCP_COMEM_TOKEN']);
+  });
+});
+
+test('connector config fallback: inherited layer used when entry.options.config is empty', async () => {
+  const credentials = createCredentialsSpy({ MCP_COMEM_TOKEN: 'inherited-token' });
+  const rows = [{
+    entry: { options: { name: CONNECTOR_PACKAGE, id: 'mcp-server-comem', config: {} } },
+    override: {},
+    inherited: {
+      serverName: 'comem',
+      transport: 'streamable-http',
+      url: 'http://inherited.test.invalid/mcp',
+      headers: { Authorization: 'Bearer ${credential:MCP_COMEM_TOKEN}' },
+    },
+  }];
+  await withPlugin({ toolResults: { memory_recall: recallResult([]) }, editorRows: rows, credentials }, async (h) => {
+    const agent = createFakeAgent();
+    await h.agents.emit('agent/created', { agent, source: 'new' });
+    const init = h.fetchMock.calls.find((call) => call.payload.method === 'initialize');
+    assert.equal(init.url, 'http://inherited.test.invalid/mcp', 'inherited layer provides endpoint and ref');
+    assert.deepEqual(credentials.calls.resolve, ['MCP_COMEM_TOKEN']);
+  });
+});
+
+test('connector config fallback: override layer preferred over inherited', async () => {
+  const credentials = createCredentialsSpy();
+  const rows = [{
+    entry: { options: { name: CONNECTOR_PACKAGE, id: 'mcp-server-comem', config: {} } },
+    override: {
+      serverName: 'comem',
+      url: 'http://override.test.invalid/mcp',
+      headers: { Authorization: 'Bearer ${credential:MCP_COMEM_TOKEN}' },
+    },
+    inherited: { serverName: 'comem', url: 'http://inherited-loses.test.invalid/mcp' },
+  }];
+  await withPlugin({ toolResults: { memory_recall: recallResult([]) }, editorRows: rows, credentials }, async (h) => {
+    const agent = createFakeAgent();
+    await h.agents.emit('agent/created', { agent, source: 'new' });
+    const init = h.fetchMock.calls.find((call) => call.payload.method === 'initialize');
+    assert.equal(init.url, 'http://override.test.invalid/mcp', 'override wins over inherited');
+  });
+});
+
+test('credential templates in any header are resolved; unresolved ones are not sent', async () => {
+  const credentials = createCredentialsSpy({ MCP_COMEM_TOKEN: 'conn-token', API_KEY: 'real-api-key' });
+  const rows = [{
+    entry: {
+      options: {
+        name: CONNECTOR_PACKAGE,
+        id: 'mcp-server-comem',
+        config: {
+          serverName: 'comem',
+          transport: 'streamable-http',
+          url: 'http://hdr.test.invalid/mcp',
+          headers: {
+            Authorization: 'Bearer ${credential:MCP_COMEM_TOKEN}',
+            'X-API-Key': '${credential:API_KEY}',
+            'X-Missing': '${credential:NOT_SET_ANYWHERE}',
+          },
+        },
+      },
+    },
+    override: {},
+    inherited: null,
+  }];
+  await withPlugin({ toolResults: { memory_recall: recallResult([]) }, editorRows: rows, credentials }, async (h) => {
+    const agent = createFakeAgent();
+    await h.agents.emit('agent/created', { agent, source: 'new' });
+    const init = h.fetchMock.calls.find((call) => call.payload.method === 'initialize');
+    assert.equal(init.headers.Authorization, 'Bearer conn-token');
+    assert.equal(init.headers['X-API-Key'], 'real-api-key', 'template in a non-Authorization header resolves');
+    assert.ok(!('X-Missing' in init.headers), 'unresolved template must not be sent');
+    const serialized = JSON.stringify(init.headers);
+    assert.ok(!serialized.includes('${credential:'), 'no template literal leaves the plugin');
+  });
+});
+
+test('explicit config.url endpoint reads the token from the connector ref', async () => {
+  // Endpoint из config.url без заголовков, но строка-коннектор со своим ref:
+  // читать нужно из ref коннектора.
+  const credentials = createCredentialsSpy({ MCP_COMEM_TOKEN: 'connector-only-token' });
+  await withPlugin({
+    toolResults: { memory_recall: recallResult([]) },
+    config: { url: 'http://explicit2.test.invalid/mcp' },
+    editorRows: [connectorRow()],
+    credentials,
+  }, async (h) => {
+    const agent = createFakeAgent();
+    await h.agents.emit('agent/created', { agent, source: 'new' });
+    const init = h.fetchMock.calls.find((call) => call.payload.method === 'initialize');
+    assert.equal(init.url, 'http://explicit2.test.invalid/mcp');
+    assert.deepEqual(credentials.calls.resolve, ['MCP_COMEM_TOKEN'], 'the connector ref is used for reading');
+    assert.equal(init.headers.Authorization, 'Bearer connector-only-token');
+  });
+});
+
 test('disabled server entry and ssh without localPort resolve to nothing (fail-soft)', async () => {
   const entry = {
     comem: {
@@ -1123,7 +1364,10 @@ test('source has no mcp-manager references', () => {
   const files = ['lib/index.js', 'README.md', 'README.ru.md'];
   for (const file of files) {
     const text = fs.readFileSync(path.join(here, '..', file), 'utf8');
-    assert.ok(!text.includes(forbidden), `${file} must not reference ${forbidden}`);
-    assert.ok(!text.includes('@deepseek-ai/dsh-' + forbidden), `${file} must not reference @deepseek-ai/dsh-${forbidden}`);
+    // Единственное разрешённое упоминание — имя пакета пользовательского
+    // MCP-коннектора, который плагин теперь обнаруживает (task-9).
+    const cleaned = text.split(CONNECTOR_PACKAGE).join('');
+    assert.ok(!cleaned.includes(forbidden), `${file} must not reference ${forbidden}`);
+    assert.ok(!cleaned.includes('@deepseek-ai/dsh-' + forbidden), `${file} must not reference @deepseek-ai/dsh-${forbidden}`);
   }
 });
